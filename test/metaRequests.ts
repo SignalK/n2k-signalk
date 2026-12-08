@@ -278,9 +278,71 @@ describe('metadata requests', function () {
   it('asks for given PGNs only at a device address', function () {
     const mapper = new N2kMapper()
     const requests = listening(mapper)
-    ;[255, 254, -1, 1.5, 'x'].forEach((src) => mapper.requestSourceMeta(src))
+    ;[255, 254, -1, 1.5, 'x', '', ' '].forEach((src) =>
+      mapper.requestSourceMeta(src)
+    )
     requests.should.be.empty
     mapper.requestAllMeta().should.equal(0)
+  })
+
+  it('matches the answer to a request for an address written with padding', function () {
+    const mapper = new N2kMapper()
+    const timeouts: unknown[] = []
+    mapper.on('n2kSourceMetadataTimeout', (pgn: string, src: string) =>
+      timeouts.push([pgn, src])
+    )
+    const requests = listening(mapper)
+    mapper.toDelta(addressClaim(SRC))
+    mapper.toDelta(productInfo(SRC))
+    mapper.toDelta(configInfo(SRC))
+    requests.length = 0
+    mapper.requestSourceMeta(`0${SRC}`, [126996])
+    requests.should.deep.equal([[SRC, '126996']])
+    mapper.toDelta(productInfo(SRC))
+    timers.filter((timer) => timer.ms === ANSWER_TIMEOUT_MS).should.be.empty
+    timeouts.should.be.empty
+  })
+
+  it('reports a silence again after a late answer', function () {
+    const mapper = new N2kMapper()
+    const timeouts: unknown[] = []
+    mapper.on('n2kSourceMetadataTimeout', (pgn: string, src: string) =>
+      timeouts.push([pgn, src])
+    )
+    const requests = listening(mapper)
+    mapper.toDelta(heading(SRC))
+    fire(ANSWER_TIMEOUT_MS)
+    requests.should.deep.equal([
+      [SRC, '60928'],
+      [SRC, '126996']
+    ])
+    // The claim arrives while 126996 is waited for.
+    mapper.toDelta(addressClaim(SRC))
+    fire(ANSWER_TIMEOUT_MS)
+    fire(ANSWER_TIMEOUT_MS)
+    timeouts.should.have.lengthOf(3)
+
+    time += REQUEST_INTERVAL_MS
+    fire(IDLE_CHECK_MS)
+    requests[requests.length - 1].should.deep.equal([SRC, '60928'])
+    fire(ANSWER_TIMEOUT_MS)
+    ;(timeouts[3] as string[]).should.deep.equal(['60928', String(SRC)])
+  })
+
+  it('reports the silence of a new device at an address', function () {
+    const mapper = new N2kMapper()
+    const timeouts: unknown[] = []
+    mapper.on('n2kSourceMetadataTimeout', (pgn: string, src: string) =>
+      timeouts.push([pgn, src])
+    )
+    listening(mapper)
+    mapper.toDelta(addressClaim(SRC))
+    fire(ANSWER_TIMEOUT_MS)
+    fire(ANSWER_TIMEOUT_MS)
+    timeouts.should.have.lengthOf(2)
+    mapper.toDelta(addressClaim(SRC, 76224))
+    fire(ANSWER_TIMEOUT_MS)
+    ;(timeouts[2] as string[]).should.deep.equal(['126996', String(SRC)])
   })
 
   it('keeps asking when a device changes NAME with PGNs queued', function () {

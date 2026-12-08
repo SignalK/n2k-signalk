@@ -10,6 +10,7 @@ import { decode } from './instanceFrames'
 const signalkSchema = require('@signalk/signalk-schema')
 
 const SRC = 33
+const ANSWER_TIMEOUT_MS = 2000
 const TIMESTAMP = '2026-09-28T12:00:00.000Z'
 
 const claim = (
@@ -127,34 +128,82 @@ describe('AC bus key', function () {
   })
 
   describe('asking the device', function () {
-    const { now } = Date
+    const real = {
+      now: Date.now,
+      setTimeout: global.setTimeout,
+      clearTimeout: global.clearTimeout
+    }
     let time: number
     let requests: unknown[][]
+    let timers: { fn: () => void; ms: number; id: number }[]
+    let nextId: number
 
+    // Requests for the claim only: the mapper also asks a new device for
+    // its product and configuration information.
     function listening(options?: N2kMapperOptions) {
       const mapper = new N2kMapper(options)
-      mapper.n2kListener = { emit() {} } as any
-      mapper.requestMetaData = (dst, pgn) => {
-        requests.push([dst, pgn])
-        return Promise.resolve()
-      }
+      mapper.n2kOutEvent = 'out'
+      mapper.n2kListener = {
+        emit(_event: string, request: { dst: number; PGN: string }) {
+          if (Number(request.PGN) === 60928) {
+            requests.push([request.dst, Number(request.PGN)])
+          }
+        }
+      } as any
       return mapper
+    }
+
+    // Sends frame twice, 10 s apart: the second gets a request only from the
+    // address claim path, as the mapper asks each device for its claim once
+    // every 5 minutes otherwise.
+    function sendTwice(mapper: N2kMapper, frame: any) {
+      mapper.toDelta(frame)
+      timeOut()
+      requests.length = 0
+      time += 10000
+      mapper.toDelta(frame)
+    }
+
+    // Lets every request out time out unanswered; the 10 s idle check, which
+    // sets itself again, is left alone.
+    function timeOut() {
+      for (;;) {
+        const timer = timers.find((timer) => timer.ms === ANSWER_TIMEOUT_MS)
+        if (timer === undefined) {
+          return
+        }
+        timers = timers.filter((t) => t !== timer)
+        timer.fn()
+      }
     }
 
     beforeEach(function () {
       time = 1000000
       requests = []
+      timers = []
+      nextId = 1
       Date.now = () => time
+      global.setTimeout = ((fn: () => void, ms: number) => {
+        const id = nextId++
+        timers.push({ fn, ms, id })
+        return id
+      }) as unknown as typeof setTimeout
+      global.clearTimeout = ((id: number) => {
+        timers = timers.filter((timer) => timer.id !== id)
+      }) as unknown as typeof clearTimeout
     })
 
     afterEach(function () {
-      Date.now = now
+      Date.now = real.now
+      global.setTimeout = real.setTimeout
+      global.clearTimeout = real.clearTimeout
     })
 
     it('asks once every 10 s while the device sends such frames', function () {
       const mapper = listening()
       mapper.toDelta(power(0))
       requests.should.deep.equal([[SRC, 60928]])
+      timeOut()
       time += 9999
       mapper.toDelta(power(0))
       requests.should.have.lengthOf(1)
@@ -166,9 +215,24 @@ describe('AC bus key', function () {
       ])
     })
 
-    it('does not ask without such frames', function () {
+    it('waits for the request out to be answered first', function () {
       const mapper = listening()
       mapper.toDelta(
+        decode(127751, SRC + 1, { connectionNumber: 0, dcVoltage: 12 })
+      )
+      mapper.toDelta(power(0))
+      requests.should.deep.equal([[SRC + 1, 60928]])
+      timeOut()
+      requests.should.deep.equal([
+        [SRC + 1, 60928],
+        [SRC, 60928]
+      ])
+    })
+
+    it('does not ask without such frames', function () {
+      const mapper = listening()
+      sendTwice(
+        mapper,
         decode(127751, SRC, { connectionNumber: 0, dcVoltage: 12 })
       )
       requests.should.deep.equal([])
@@ -188,13 +252,13 @@ describe('AC bus key', function () {
       const mapper = listening({
         instancePrefixResolver: () => 'electrical.ac.shore'
       })
-      mapper.toDelta(power(0))
+      sendTwice(mapper, power(0))
       requests.should.deep.equal([])
     })
 
     it('does not ask about a frame without a connection number', function () {
       const mapper = listening()
-      mapper.toDelta(power())
+      sendTwice(mapper, power())
       requests.should.deep.equal([])
     })
 
@@ -212,16 +276,13 @@ describe('AC bus key', function () {
       out.on('out', (request) => sent.push(request))
       mapper.n2kListener = out as any
       mapper.n2kOutEvent = 'out'
-      mapper.requestMetaData = N2kMapper.prototype.requestMetaData
       mapper.toDelta(power(0))
       ;(sent[0] as object).should.deep.equal({
         pgn: 59904,
         dst: SRC,
-        PGN: 60928
+        PGN: '60928'
       })
-      sent
-        .slice(1)
-        .should.not.deep.include({ pgn: 59904, dst: SRC, PGN: 60928 })
+      sent.should.have.lengthOf(1)
     })
   })
 })

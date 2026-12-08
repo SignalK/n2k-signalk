@@ -454,15 +454,18 @@ export class N2kMapper extends EventEmitter {
     src: number | string,
     pgns: readonly (number | string)[] = Object.keys(metaPGNs)
   ) {
-    const key = String(src)
-    const address = Number(key)
+    const address = Number(src)
     if (
+      String(src).trim() === '' ||
       !Number.isInteger(address) ||
       address < 0 ||
       address > MAX_DEVICE_ADDRESS
     ) {
       return
     }
+    // Answers are matched by the address as a frame's src gives it: '12',
+    // not '012' or '12.0'.
+    const key = String(address)
     if (!this.asked.has(key)) {
       this.asked.set(key, {})
     }
@@ -598,6 +601,11 @@ export class N2kMapper extends EventEmitter {
       return
     }
     const key = String(src)
+    // A PGN that arrives answers a request reported unanswered, whether or not
+    // it is the one waited for now, so a later silence is reported again.
+    if (this.reportedTimeouts.size > 0) {
+      this.reportedTimeouts.delete(`${key}/${n2k.pgn}`)
+    }
     const waitingFor = this.waitingFor
     if (waitingFor?.src === key) {
       if (String(n2k.pgn) === waitingFor.pgn) {
@@ -648,6 +656,12 @@ export class N2kMapper extends EventEmitter {
           // Forget the old device's requests: the new one counts as a new
           // device, and is asked for its product and configuration information.
           this.asked.delete(srcKey)
+          // Nor are the old device's silences the new one's.
+          for (const timeout of this.reportedTimeouts) {
+            if (timeout.startsWith(`${srcKey}/`)) {
+              this.reportedTimeouts.delete(timeout)
+            }
+          }
         }
         this.state[srcKey].deviceInstance = meta.deviceInstance
         meta.canName = canName
@@ -705,7 +719,8 @@ export class N2kMapper extends EventEmitter {
       return
     }
     state.claimRequested = now
-    this.requestMetaData(n2k.src, 60928)
+    // Queued like any other request, so it waits for the one out now.
+    this.requestSourceMeta(String(n2k.src), [60928])
   }
 }
 
