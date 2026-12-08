@@ -352,6 +352,9 @@ export class N2kMapper extends EventEmitter {
   // PGNs to ask a device for now, whatever it sent or was asked recently,
   // by src; see requestSourceMeta and requestAllMeta.
   private askNow = new Map<string, Set<string>>()
+  // Devices to ask for their address claim, for requestAddressClaim, unless
+  // the claim arrives first; see askNext.
+  private claimsWanted = new Set<string>()
 
   constructor(options?: N2kMapperOptions) {
     super()
@@ -525,6 +528,18 @@ export class N2kMapper extends EventEmitter {
       }
       this.ask(src, pgn)
       return
+    }
+    for (const src of this.claimsWanted) {
+      this.claimsWanted.delete(src)
+      const state = this.state[src]
+      const received = state?.metaPGNsReceived?.['60928']
+      if (
+        state?.claimRequested !== undefined &&
+        (received === undefined || received < state.claimRequested)
+      ) {
+        this.ask(src, '60928')
+        return
+      }
     }
     const now = Date.now()
     const devices = [...this.asked.keys()]
@@ -719,8 +734,10 @@ export class N2kMapper extends EventEmitter {
       return
     }
     state.claimRequested = now
-    // Queued like any other request, so it waits for the one out now.
-    this.requestSourceMeta(String(n2k.src), [60928])
+    // Queued like any other request, so it waits for the one out now; it is
+    // dropped if the claim arrives while it waits.
+    this.claimsWanted.add(String(n2k.src))
+    this.askNext()
   }
 }
 

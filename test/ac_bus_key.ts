@@ -229,6 +229,17 @@ describe('AC bus key', function () {
       ])
     })
 
+    it('drops the request when the claim arrives while it waits', function () {
+      const mapper = listening()
+      mapper.toDelta(
+        decode(127751, SRC + 1, { connectionNumber: 0, dcVoltage: 12 })
+      )
+      mapper.toDelta(power(0))
+      mapper.toDelta(claim(1, 0))
+      timeOut()
+      requests.should.deep.equal([[SRC + 1, 60928]])
+    })
+
     it('does not ask without such frames', function () {
       const mapper = listening()
       sendTwice(
