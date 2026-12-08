@@ -564,6 +564,10 @@ export class N2kMapper extends EventEmitter {
   }
 
   private ask(src: string, pgn: string) {
+    // A claim request sent for any reason makes a queued one unneeded.
+    if (pgn === '60928') {
+      this.claimsWanted.delete(src)
+    }
     // A new NAME at src clears its entry while PGNs may still be queued.
     const asked = this.asked.get(src) ?? {}
     asked[pgn] = Date.now()

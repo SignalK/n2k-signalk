@@ -240,6 +240,20 @@ describe('AC bus key', function () {
       requests.should.deep.equal([[SRC + 1, 60928]])
     })
 
+    it('drops the request when the claim is asked for anyway', function () {
+      const mapper = listening()
+      mapper.toDelta(
+        decode(127751, SRC + 1, { connectionNumber: 0, dcVoltage: 12 })
+      )
+      mapper.toDelta(power(0))
+      mapper.requestSourceMeta(SRC, [60928])
+      timeOut()
+      requests.should.deep.equal([
+        [SRC + 1, 60928],
+        [SRC, 60928]
+      ])
+    })
+
     it('does not ask without such frames', function () {
       const mapper = listening()
       sendTwice(
