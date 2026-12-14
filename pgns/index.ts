@@ -38,6 +38,7 @@ module.exports = {
   127245: require('./127245'),
   127250: require('./127250.js'),
   127251: require('./127251.js'),
+  127252: require('./127252.js'),
   127257: require('./127257.js'),
   127258: require('./127258.js'),
   127488: require('./127488.js'),
