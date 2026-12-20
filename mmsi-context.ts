@@ -4,12 +4,15 @@ type MmsiFrame = { fields: { userId?: number | string } }
 // them under `sar` rather than `vessels`.
 const SAR_MMSI = /^97\d{7}$/
 
+export function mmsiContext(mmsi: string) {
+  const root = SAR_MMSI.test(mmsi) ? 'sar' : 'vessels'
+  return `${root}.urn:mrn:imo:mmsi:${mmsi}`
+}
+
 export function getMmsiContext(n2k: MmsiFrame) {
-  if (n2k.fields.userId == null) {
-    return undefined
-  }
-  const root = SAR_MMSI.test(n2k.fields.userId.toString()) ? 'sar' : 'vessels'
-  return `${root}.urn:mrn:imo:mmsi:${n2k.fields.userId}`
+  return n2k.fields.userId == null
+    ? undefined
+    : mmsiContext(n2k.fields.userId.toString())
 }
 
 export function padUserID(n2k: MmsiFrame) {

@@ -36,6 +36,25 @@ describe('129802 AIS Safety Related Broadcast Message', function () {
     text.value.should.equal('MAYDAY RELAY, sailing vessel Blue Heron')
   })
 
+  it('puts a SART broadcast in the same sar context as its position', function () {
+    const msg = {
+      timestamp: '2026-07-08-12:00:00.000',
+      prio: '5',
+      src: '43',
+      dst: '255',
+      pgn: '129802',
+      description: 'AIS Safety Related Broadcast Message',
+      fields: {
+        'Message ID': '14',
+        'Source ID': '970611234',
+        'Safety Related Text': 'SART ACTIVE'
+      }
+    }
+    mapper
+      .testToDelta(msg)
+      .context.should.equal('sar.urn:mrn:imo:mmsi:970611234')
+  })
+
   // canboatjs cannot round-trip an empty STRING_LAU, so exercise the empty /
   // whitespace / trim handling directly against the mapping's filter+value.
   it('trims the text and skips empty broadcasts', function () {
