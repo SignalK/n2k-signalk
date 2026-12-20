@@ -10,8 +10,9 @@ const commands: Record<string, { state: string; method: string[] }> = {
   Deactivate: { state: 'normal', method: [] }
 }
 
-// Simnet sends an alarm only when it changes, and one display may raise an
-// alarm that another clears or acknowledges, possibly after it was cleared.
+// Simnet sends an alarm only when it changes. Every device that tracks the
+// condition sends a Deactivate when its cause ends, not only the one that
+// raised it, and a display may acknowledge an alarm after it was cleared.
 // So each alarm's last Activate or Deactivate is kept for the whole vessel, by
 // name. An alarm with neither may be active from before the mapper started.
 type AlarmStatus = 'active' | 'cleared'
