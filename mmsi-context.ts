@@ -1,9 +1,15 @@
 type MmsiFrame = { fields: { userId?: number | string } }
 
+// ITU-R M.585 numbers SART, MOB and EPIRB devices 97xxxxxxx; Signal K keeps
+// them under `sar` rather than `vessels`.
+const SAR_MMSI = /^97\d{7}$/
+
 export function getMmsiContext(n2k: MmsiFrame) {
-  return n2k.fields.userId != null
-    ? 'vessels.urn:mrn:imo:mmsi:' + n2k.fields.userId
-    : undefined
+  if (n2k.fields.userId == null) {
+    return undefined
+  }
+  const root = SAR_MMSI.test(n2k.fields.userId.toString()) ? 'sar' : 'vessels'
+  return `${root}.urn:mrn:imo:mmsi:${n2k.fields.userId}`
 }
 
 export function padUserID(n2k: MmsiFrame) {

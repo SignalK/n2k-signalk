@@ -61,6 +61,16 @@ describe('129038 Class A Update', function () {
     delta.context.should.equal('vessels.urn:mrn:imo:mmsi:230982000')
   })
 
+  it('puts SART, MOB and EPIRB devices under sar', function () {
+    for (const mmsi of ['970611234', '972611234', '974611234']) {
+      const msg = JSON.parse(
+        `{"timestamp":"2014-08-15-15:00:01.665Z","prio":"4","src":"43","dst":"255","pgn":"129038","description":"AIS Class A Position Report","fields":{"Message ID":"1","Repeat Indicator":"Initial","User ID":"${mmsi}","Longitude":25.2026083,"Latitude":60.2176150,"Position Accuracy":"High","RAIM":"not in use","Time Stamp":"0","COG":1.54,"SOG":0.2,"Communication State":"2286","AIS Transceiver information":"Channel B VDL reception","Nav Status":"AIS-SART"}}`
+      )
+      const delta = mapper.testToDelta(msg)
+      delta.context.should.equal(`sar.urn:mrn:imo:mmsi:${mmsi}`)
+    }
+  })
+
   it('no User Id produces no output', function () {
     const msg = {
       prio: 4,
