@@ -72,7 +72,7 @@ const xte = {
 
 // The same alarm's later frames in nac3-operations.raw: a display (src 50)
 // acknowledges it, and the device that raised it (src 22) deactivates it.
-// canboat 10.0 had the names of these two commands (wire 56 and 58) swapped.
+// Acknowledge is command 56 on the wire, Deactivate command 58.
 function headingMissingWith(
   command: string,
   timestamp: string,
@@ -220,7 +220,7 @@ describe('130850 Simnet alarm', function () {
   it('clears an alarm when every device tracking it sees its cause end', function () {
     // navico-source-selection.raw: src 32 raises No GPS fix, and once a GPS
     // source is selected, four devices, src 32 among them, deactivate it.
-    // canboat 10.0 named this command (wire 58) Acknowledge.
+    // Wire 0x3A is command 58, Deactivate.
     const parser = new FromPgn({ useCamel: true })
     const mapper = new N2kMapper()
     const [activate, ...deactivates] = [
