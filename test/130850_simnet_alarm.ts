@@ -187,18 +187,40 @@ describe('130850 Simnet alarm', function () {
   })
 
   it('clears an acknowledged alarm when its cause ends', function () {
-    // nac3-operations.raw: src 22 raises the alarm, a display acknowledges
-    // it, and src 22 clears it
+    // nac3-operations.raw: src 22 raises Heading missing (0x39), a display
+    // acknowledges it (0x38), and src 22 clears it (0x3A)
+    const parser = new FromPgn({ useCamel: true })
     const mapper = new N2kMapper()
-    values(headingMissing, mapper)[0].value.state.should.equal('alarm')
-    values(
-      headingMissingWith('Acknowledge', '2026-06-08T02:27:11.886Z', 50),
-      mapper
-    )[0].value.state.should.equal('alarm')
-    values(
-      headingMissingWith('Deactivate', '2026-06-08T02:27:13.084Z', 22),
-      mapper
-    )[0].value.state.should.equal('normal')
+    const frames = [
+      '2026-06-08T02:27:11.485,2,130850,22,255,12,41,9f,ff,ff,01,ff,39,00,16,00,01,00',
+      '2026-06-08T02:27:11.886,2,130850,50,255,12,41,9f,ff,ff,01,ff,38,00,16,00,01,00',
+      '2026-06-08T02:27:13.084,2,130850,22,255,12,41,9f,ff,ff,01,ff,3a,00,16,00,01,00'
+    ].map((line) => parser.parseString(line)!)
+    frames
+      .map((frame: any) => frame.fields.command)
+      .should.deep.equal(['Activate', 'Acknowledge', 'Deactivate'])
+    frames
+      .map((frame) => values(frame, mapper)[0].value)
+      .should.deep.equal([
+        {
+          message: 'Heading missing',
+          method: ['visual', 'sound'],
+          state: 'alarm',
+          timestamp: frames[0].timestamp
+        },
+        {
+          message: 'Heading missing',
+          method: ['visual'],
+          state: 'alarm',
+          timestamp: frames[1].timestamp
+        },
+        {
+          message: 'Heading missing',
+          method: [],
+          state: 'normal',
+          timestamp: frames[2].timestamp
+        }
+      ])
   })
 
   it('does not raise a cleared alarm again when it is acknowledged', function () {
