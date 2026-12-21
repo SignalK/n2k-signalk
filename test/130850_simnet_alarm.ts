@@ -70,8 +70,9 @@ const xte = {
   }
 } // ap48-tack.all
 
-// The same alarm's later frames in nac3-operations.raw; the Deactivate comes
-// from another device than the Activate.
+// The same alarm's later frames in nac3-operations.raw: a display (src 50)
+// acknowledges it, and the device that raised it (src 22) deactivates it.
+// Acknowledge is command 56 on the wire, Deactivate command 58.
 function headingMissingWith(
   command: string,
   timestamp: string,
@@ -163,7 +164,7 @@ describe('130850 Simnet alarm', function () {
     const mapper = new N2kMapper()
     values(headingMissing, mapper)
     values(
-      headingMissingWith('Acknowledge', '2026-06-08T02:27:13.084Z', 22),
+      headingMissingWith('Acknowledge', '2026-06-08T02:27:11.886Z', 50),
       mapper
     ).should.deep.equal([
       {
@@ -172,41 +173,79 @@ describe('130850 Simnet alarm', function () {
           message: 'Heading missing',
           method: ['visual'],
           state: 'alarm',
-          timestamp: '2026-06-08T02:27:13.084Z'
+          timestamp: '2026-06-08T02:27:11.886Z'
         }
       }
     ])
     // No capture of Silence is available.
     const silenced = values(
-      headingMissingWith('Silence', '2026-06-08T02:27:13.084Z', 22),
+      headingMissingWith('Silence', '2026-06-08T02:27:11.886Z', 50),
       mapper
     )
     silenced[0].value.should.include({ state: 'alarm' })
     silenced[0].value.method.should.deep.equal(['visual'])
   })
 
+  it('clears an acknowledged alarm when its cause ends', function () {
+    // nac3-operations.raw: src 22 raises Heading missing (0x39), a display
+    // acknowledges it (0x38), and src 22 clears it (0x3A)
+    const parser = new FromPgn({ useCamel: true })
+    const mapper = new N2kMapper()
+    const frames = [
+      '2026-06-08T02:27:11.485,2,130850,22,255,12,41,9f,ff,ff,01,ff,39,00,16,00,01,00',
+      '2026-06-08T02:27:11.886,2,130850,50,255,12,41,9f,ff,ff,01,ff,38,00,16,00,01,00',
+      '2026-06-08T02:27:13.084,2,130850,22,255,12,41,9f,ff,ff,01,ff,3a,00,16,00,01,00'
+    ].map((line) => parser.parseString(line)!)
+    frames
+      .map((frame: any) => frame.fields.command)
+      .should.deep.equal(['Activate', 'Acknowledge', 'Deactivate'])
+    frames
+      .map((frame) => values(frame, mapper)[0].value)
+      .should.deep.equal([
+        {
+          message: 'Heading missing',
+          method: ['visual', 'sound'],
+          state: 'alarm',
+          timestamp: frames[0].timestamp
+        },
+        {
+          message: 'Heading missing',
+          method: ['visual'],
+          state: 'alarm',
+          timestamp: frames[1].timestamp
+        },
+        {
+          message: 'Heading missing',
+          method: [],
+          state: 'normal',
+          timestamp: frames[2].timestamp
+        }
+      ])
+  })
+
   it('does not raise a cleared alarm again when it is acknowledged', function () {
-    // nac3-operations.raw: one display raises the alarm, another clears it,
-    // and the first acknowledges it after that. Simnet does not repeat an
-    // alarm, so writing the Acknowledge would leave it raised.
+    // A display may acknowledge an alarm after its cause ended. Simnet does
+    // not repeat an alarm, so writing the Acknowledge would leave it raised.
+    // No capture has this order.
     const mapper = new N2kMapper()
     values(headingMissing, mapper)[0].value.state.should.equal('alarm')
     values(
-      headingMissingWith('Deactivate', '2026-06-08T02:27:11.886Z', 50),
+      headingMissingWith('Deactivate', '2026-06-08T02:27:13.084Z', 22),
       mapper
     )[0].value.state.should.equal('normal')
     values(
-      headingMissingWith('Acknowledge', '2026-06-08T02:27:13.084Z', 22),
+      headingMissingWith('Acknowledge', '2026-06-08T02:27:14.000Z', 50),
       mapper
     ).should.deep.equal([])
   })
 
-  it('takes an Acknowledge from every display while the alarm is active', function () {
-    // navico-source-selection.raw: src 32 raises No GPS fix, and four
-    // devices acknowledge it
+  it('clears an alarm when every device tracking it sees its cause end', function () {
+    // navico-source-selection.raw: src 32 raises No GPS fix, and once a GPS
+    // source is selected, four devices, src 32 among them, deactivate it.
+    // Wire 0x3A is command 58, Deactivate.
     const parser = new FromPgn({ useCamel: true })
     const mapper = new N2kMapper()
-    const [activate, ...acknowledges] = [
+    const [activate, ...deactivates] = [
       '2026-06-08T07:43:02.770,2,130850,32,255,12,41,9f,ff,ff,01,ff,39,00,29,00,03,00',
       '2026-06-08T07:43:03.719,2,130850,48,255,12,41,9f,ff,ff,01,ff,3a,00,29,00,03,00',
       '2026-06-08T07:43:03.719,2,130850,49,255,12,41,9f,ff,ff,01,ff,3a,00,29,00,03,00',
@@ -214,14 +253,14 @@ describe('130850 Simnet alarm', function () {
       '2026-06-08T07:43:03.747,2,130850,32,255,12,41,9f,ff,ff,01,ff,3a,00,29,00,03,00'
     ].map((line) => parser.parseString(line)!)
     values(activate, mapper)[0].value.should.include({ state: 'alarm' })
-    acknowledges.forEach((frame) =>
+    deactivates.forEach((frame) =>
       values(frame, mapper).should.deep.equal([
         {
           path: 'notifications.noGpsFix',
           value: {
             message: 'No GPS fix',
-            method: ['visual'],
-            state: 'alarm',
+            method: [],
+            state: 'normal',
             timestamp: frame.timestamp
           }
         }
@@ -232,7 +271,7 @@ describe('130850 Simnet alarm', function () {
   it('writes an Acknowledge for an alarm raised before the mapper started', function () {
     // Simnet does not repeat the Activate, so the alarm may still be active
     values(
-      headingMissingWith('Acknowledge', '2026-06-08T02:27:13.084Z', 22)
+      headingMissingWith('Acknowledge', '2026-06-08T02:27:11.886Z', 50)
     )[0].value.should.include({ state: 'alarm' })
   })
 
@@ -247,14 +286,14 @@ describe('130850 Simnet alarm', function () {
   it('writes an Acknowledge when called without state', function () {
     // Which alarms are active is then not known
     const value: any = toDelta(
-      headingMissingWith('Acknowledge', '2026-06-08T02:27:13.084Z', 22)
+      headingMissingWith('Acknowledge', '2026-06-08T02:27:11.886Z', 50)
     )!.updates[0].values[0].value
     value.should.include({ state: 'alarm' })
   })
 
   it('clears a deactivated alarm', function () {
     values(
-      headingMissingWith('Deactivate', '2026-06-08T02:27:11.886Z', 50)
+      headingMissingWith('Deactivate', '2026-06-08T02:27:13.084Z', 22)
     ).should.deep.equal([
       {
         path: 'notifications.headingMissing',
@@ -262,7 +301,7 @@ describe('130850 Simnet alarm', function () {
           message: 'Heading missing',
           method: [],
           state: 'normal',
-          timestamp: '2026-06-08T02:27:11.886Z'
+          timestamp: '2026-06-08T02:27:13.084Z'
         }
       }
     ])

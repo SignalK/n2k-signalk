@@ -31,7 +31,7 @@
   "license": "Apache-2.0",
   "repository": "https://github.com/SignalK/n2k-signalk",
   "dependencies": {
-    "@canboat/ts-pgns": "^5.0.0",
+    "@canboat/ts-pgns": "^5.1.0",
     "@signalk/path-metadata": "^1.2.0",
     "camelcase": "^10.0.0",
     "debug": "^4.0.0",
@@ -40,7 +40,7 @@
     "through": ">=2.2.7 <3"
   },
   "devDependencies": {
-    "@canboat/canboatjs": "^4.0.0-beta.7",
+    "@canboat/canboatjs": "^4.0.0-beta.8",
     "@eslint/js": "^10.0.1",
     "@signalk/server-api": "^2.35.0",
     "@signalk/signalk-schema": "^1.8.6",
