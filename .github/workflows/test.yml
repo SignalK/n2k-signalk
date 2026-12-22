@@ -11,6 +11,10 @@ on:
     - cron: '0 6 * * 1'
   workflow_dispatch:
 
+# The jobs only build and test, so the token needs no write access.
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
