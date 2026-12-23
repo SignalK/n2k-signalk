@@ -215,4 +215,17 @@ describe('a missing reading', function () {
       frame(128259, { sid: 0, speedWaterReferenced: 'unavailable' })
     ).should.not.have.property('navigation.speedThroughWater')
   })
+
+  it('writes no heave that is no reading', function () {
+    decodedValues(
+      frame(127252, { sid: 0, heave: 'unavailable' })
+    ).should.not.have.property('environment.heave')
+  })
+
+  it('writes a heave of zero', function () {
+    decodedValues(frame(127252, { sid: 0, heave: 0 })).should.have.property(
+      'environment.heave',
+      0
+    )
+  })
 })
