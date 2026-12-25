@@ -10,6 +10,7 @@
  */
 
 import { PGN_129802 } from '@canboat/ts-pgns'
+const mmsiContext = require('../mmsi-context').mmsiContext
 
 function senderMmsi(n2k: PGN_129802) {
   const id = n2k.fields.sourceId
@@ -36,7 +37,7 @@ module.exports = [
     value: (n2k: PGN_129802) => safetyText(n2k)
   },
   {
-    context: (n2k: PGN_129802) => 'vessels.urn:mrn:imo:mmsi:' + senderMmsi(n2k),
+    context: (n2k: PGN_129802) => mmsiContext(senderMmsi(n2k)),
     filter: (n2k: PGN_129802) => typeof senderMmsi(n2k) !== 'undefined'
   }
 ]
