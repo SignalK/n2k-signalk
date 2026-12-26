@@ -164,6 +164,18 @@ describe('a missing reading', function () {
     ).should.deep.equal({ 'tanks.fuel.1.currentLevel': null })
   })
 
+  it('reads an engine speed and a tank level given as strings', function () {
+    decodedValues(
+      frame(127488, {
+        instance: 'Single Engine or Dual Engine Port',
+        speed: '23.5'
+      })
+    ).should.deep.equal({ 'propulsion.port.revolutions': 23.5 })
+    decodedValues(
+      frame(127505, { instance: 1, type: 'Fuel', level: '0.5' })
+    ).should.deep.equal({ 'tanks.fuel.1.currentLevel': 0.5 })
+  })
+
   it('writes no wind angle without one', function () {
     // From test/130306_wind_data.ts, with the wind angle taken out
     ;['Apparent', 'True (boat referenced)'].forEach((Reference) => {

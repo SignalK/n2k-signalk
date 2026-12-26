@@ -11,8 +11,8 @@ module.exports = [
   {
     // null for a sender without a reading, so that the last level doesn't stay
     allowNull: true,
+    source: 'level',
     node: tank('currentLevel'),
-    value: (n2k: PGN_127505) => n2k.fields.level ?? null,
     filter: knownType
   },
   { source: 'capacity', node: tank('capacity'), filter: knownType }

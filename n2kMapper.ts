@@ -978,7 +978,8 @@ function toValuesArray(
               // null or undefined
               updates.push({
                 path: path,
-                value: value
+                // JSON leaves out a value that is undefined, not one that is null
+                value: value ?? null
               })
             }
           }

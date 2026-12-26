@@ -6,9 +6,9 @@ module.exports = [
     // Revolutions per second (Hz). A gateway goes on sending an engine whose
     // speed it can't read: null, so that the last speed doesn't stay.
     allowNull: true,
+    source: 'speed',
     node: (n2k: PGN_127488, state?: SourceState) =>
-      `${instancePrefix(n2k, state)}.revolutions`,
-    value: (n2k: PGN_127488) => n2k.fields.speed ?? null
+      `${instancePrefix(n2k, state)}.revolutions`
   },
   {
     // A ratio: 1 is fully trimmed out.
