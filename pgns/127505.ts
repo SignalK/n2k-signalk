@@ -8,6 +8,12 @@ const knownType = (n2k: PGN_127505) => skTankType(n2k.fields.type) !== undefined
 
 // canboatjs gives the level as a ratio and the capacity in m3.
 module.exports = [
-  { source: 'level', node: tank('currentLevel'), filter: knownType },
+  {
+    // null for a sender without a reading, so that the last level doesn't stay
+    allowNull: true,
+    node: tank('currentLevel'),
+    value: (n2k: PGN_127505) => n2k.fields.level ?? null,
+    filter: knownType
+  },
   { source: 'capacity', node: tank('capacity'), filter: knownType }
 ]

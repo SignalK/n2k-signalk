@@ -24,6 +24,14 @@ function values(n2k: any): Record<string, unknown> {
   return deltaValues(testMapper.testToDelta(n2k))
 }
 
+// A frame as recorded, in canboat's plain format. format: 1 as in testMapper:
+// the frames are whole messages.
+function captured(line: string): Record<string, unknown> {
+  return decodedValues(
+    new FromPgn({ useCamel: true, format: 1 }).parseString(line)
+  )
+}
+
 // For inputs a round trip through canboatjs would refuse or change
 function decodedValues(n2k: any): Record<string, unknown> {
   return deltaValues(new N2kMapper().toDelta(n2k))
@@ -133,6 +141,27 @@ describe('a missing reading', function () {
         frame(130577, { cogReference: 'True', ...fields })
       ).should.not.have.property('environment.current')
     })
+  })
+
+  // Two engines behind a Volvo Penta gateway at address 2, recorded from a
+  // live NMEA 2000 bus: port runs at 1928.5 rpm, starboard's speed is 0xFFFE.
+  it('writes null for an engine without a speed', function () {
+    captured(
+      '2026-11-07T17:07:25.998Z,2,127488,2,255,8,00,22,1e,90,01,ff,ff,ff'
+    )['propulsion.port.revolutions']!.should.be.closeTo(32.1417, 0.0001)
+    captured(
+      '2026-11-07T17:07:25.879Z,2,127488,2,255,8,01,fe,ff,d8,13,7f,ff,ff'
+    ).should.deep.equal({
+      'propulsion.starboard.revolutions': null,
+      'propulsion.starboard.boostPressure': 508000
+    })
+  })
+
+  // From the same gateway
+  it('writes null for a tank without a level', function () {
+    captured(
+      '2026-11-07T17:07:27.590Z,6,127505,2,255,8,01,ff,7f,ff,ff,ff,ff,ff'
+    ).should.deep.equal({ 'tanks.fuel.1.currentLevel': null })
   })
 
   it('writes no wind angle without one', function () {

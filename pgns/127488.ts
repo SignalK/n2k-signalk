@@ -3,10 +3,12 @@ import { instancePrefix, SourceState } from '../instanceGroups.js'
 
 module.exports = [
   {
-    // Revolutions per second (Hz).
-    source: 'speed',
+    // Revolutions per second (Hz). A gateway goes on sending an engine whose
+    // speed it can't read: null, so that the last speed doesn't stay.
+    allowNull: true,
     node: (n2k: PGN_127488, state?: SourceState) =>
-      `${instancePrefix(n2k, state)}.revolutions`
+      `${instancePrefix(n2k, state)}.revolutions`,
+    value: (n2k: PGN_127488) => n2k.fields.speed ?? null
   },
   {
     // A ratio: 1 is fully trimmed out.
